@@ -1,16 +1,33 @@
+import '../global.css';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import { useEffect } from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { getBookmarks } from '@/services/storageService';
+import { ThemeProvider as CustomThemeProvider } from '@/context/ThemeContext';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
 export default function RootLayout() {
+  return (
+    <CustomThemeProvider>
+      <LayoutContent />
+    </CustomThemeProvider>
+  );
+}
+
+function LayoutContent() {
   const colorScheme = useColorScheme();
+
+  // Preload bookmarks on app start
+  useEffect(() => {
+    getBookmarks().catch(console.error);
+  }, []);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
