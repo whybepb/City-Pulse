@@ -1,12 +1,14 @@
-import { View, Text, FlatList, Pressable, Image, ActivityIndicator, RefreshControl, ScrollView, TextInput, StyleSheet, Modal } from 'react-native';
+import { View, Text, FlatList, Pressable, Image, ActivityIndicator, RefreshControl, ScrollView, TextInput, StyleSheet, Modal, Share } from 'react-native';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { getTopHeadlines, searchNews } from '@/services/newsService';
+import { getWeather, WeatherData } from '@/services/weatherService';
 import { getSelectedCity, saveBookmark, removeBookmark, isBookmarked } from '@/services/storageService';
 import { NewsArticle } from '@/types/news';
 import { CATEGORIES, CITIES } from '@/constants/api';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassView } from '@/components/ui/GlassView';
+import { WeatherWidget } from '@/components/WeatherWidget';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +21,7 @@ export default function NewsFeedScreen() {
   const { theme, setTheme } = useTheme();
   const [showSettings, setShowSettings] = useState(false);
   const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [weather, setWeather] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('general');
@@ -37,6 +40,7 @@ export default function NewsFeedScreen() {
   useEffect(() => {
     if (selectedCityId) {
       loadNews();
+      loadWeather();
     }
   }, [selectedCategory, selectedCityId]);
 
@@ -45,6 +49,7 @@ export default function NewsFeedScreen() {
       const city = await getSelectedCity();
       setSelectedCityId(city || 'us');
       await loadBookmarks();
+      // Weather loading is handled by useEffect when selectedCityId changes
     } catch (error) {
       console.error('Error loading initial data:', error);
       setSelectedCityId('us');
@@ -65,6 +70,14 @@ export default function NewsFeedScreen() {
     }
   };
 
+  const loadWeather = async () => {
+    const city = CITIES.find(c => c.id === selectedCityId);
+    if (city) {
+      const data = await getWeather(city.name);
+      setWeather(data);
+    }
+  };
+
   const loadBookmarks = async () => {
     const bookmarks = await import('@/services/storageService').then(s => s.getBookmarks());
     setBookmarkedUrls((await bookmarks).map(b => b.url));
@@ -72,7 +85,7 @@ export default function NewsFeedScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadNews();
+    await Promise.all([loadNews(), loadWeather()]);
     setRefreshing(false);
   };
 
@@ -84,6 +97,17 @@ export default function NewsFeedScreen() {
     } else {
       await saveBookmark(article);
       setBookmarkedUrls(prev => [...prev, article.url]);
+    }
+  };
+
+  const handleShare = async (article: NewsArticle) => {
+    try {
+      await Share.share({
+        message: `${article.title}\n\nRead more: ${article.url}`,
+        title: article.title,
+      });
+    } catch (error) {
+      console.error('Error sharing article:', error);
     }
   };
 
@@ -140,6 +164,9 @@ export default function NewsFeedScreen() {
                 color={bookmarkedUrls.includes(item.url) ? '#FF453A' : Colors[colorScheme ?? 'light'].icon}
               />
             </Pressable>
+            <Pressable onPress={() => handleShare(item)} style={styles.shareButton}>
+              <Ionicons name="share-outline" size={24} color={Colors[colorScheme ?? 'light'].icon} />
+            </Pressable>
           </View>
 
           <View style={styles.articleFooter}>
@@ -177,6 +204,9 @@ export default function NewsFeedScreen() {
               </GlassView>
             </Pressable>
           </View>
+
+          {/* Weather Widget */}
+          {!isSearching && <WeatherWidget weather={weather} loading={loading && !weather} />}
 
           {/* Search Bar */}
           <GlassView intensity={30} style={styles.searchBar}>
@@ -389,6 +419,10 @@ const styles = StyleSheet.create({
   },
   bookmarkButton: {
     padding: 4,
+  },
+  shareButton: {
+    padding: 4,
+    marginLeft: 8,
   },
   articleFooter: {
     flexDirection: 'row',
