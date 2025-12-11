@@ -1,6 +1,6 @@
 import { View, Text, FlatList, Pressable, Image, ActivityIndicator, RefreshControl, ScrollView, TextInput, StyleSheet, Modal } from 'react-native';
-import { useState, useEffect } from 'react';
-import { useRouter } from 'expo-router';
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { getTopHeadlines, searchNews } from '@/services/newsService';
 import { getSelectedCity, saveBookmark, removeBookmark, isBookmarked } from '@/services/storageService';
 import { NewsArticle } from '@/types/news';
@@ -28,9 +28,11 @@ export default function NewsFeedScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadInitialData();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadInitialData();
+    }, [])
+  );
 
   useEffect(() => {
     if (selectedCityId) {
